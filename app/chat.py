@@ -8,7 +8,7 @@ from werkzeug.utils import secure_filename
 from PIL import Image, UnidentifiedImageError
 
 from .extensions import db, socketio
-from .models import User, Message, MessageReaction
+from .models import User, Message, MessageReaction, CallHistory
 
 
 chat_bp = Blueprint("chat", __name__, url_prefix="/chat")
@@ -298,6 +298,8 @@ def users():
         users_data.append({
             "id": user.id,
             "username": user.username,
+            "display_name": user.display_name,
+            "profile_picture": user.profile_picture,
             "email": user.email,
             "unread_count": unread_count,
             "last_message": (
@@ -1324,6 +1326,93 @@ def send_video():
     }), 201
 
 
+
+# BLACKPILL_SHARE_REEL_ENDPOINT_V1
+@chat_bp.route("/share-reel", methods=["POST"])
+@login_required
+def share_reel():
+    from .models import Reel
+
+    data = request.get_json(silent=True)
+
+    if not isinstance(data, dict):
+        return jsonify({"error": "JSON object required."}), 400
+
+    try:
+        receiver_id = int(data.get("receiver_id"))
+        reel_id = int(data.get("reel_id"))
+    except (TypeError, ValueError):
+        return jsonify({
+            "error": "Valid receiver_id and reel_id are required."
+        }), 400
+
+    if receiver_id <= 0 or reel_id <= 0:
+        return jsonify({"error": "Invalid recipient or Reel."}), 400
+
+    if receiver_id == current_user.id:
+        return jsonify({
+            "error": "You cannot share a Reel with yourself."
+        }), 400
+
+    receiver = db.session.get(User, receiver_id)
+
+    if receiver is None:
+        return jsonify({"error": "Recipient not found."}), 404
+
+    reel = db.session.get(Reel, reel_id)
+
+    if reel is None or not reel.is_public:
+        return jsonify({"error": "Public Reel not found."}), 404
+
+    message = Message(
+        sender_id=current_user.id,
+        receiver_id=receiver.id,
+        content=str(reel.id),
+        message_type="reel"
+    )
+
+    try:
+        db.session.add(message)
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
+        raise
+
+    message_data = {
+        "id": message.id,
+        "sender_id": message.sender_id,
+        "sender_username": current_user.username,
+        "receiver_id": message.receiver_id,
+        "content": message.content,
+        "message_type": "reel",
+        "reel_id": reel.id,
+        "reel_caption": reel.caption or "",
+        "reel_url": f"/reels?reel_id={reel.id}",
+        "created_at": message.created_at.isoformat(),
+        "read_at": None,
+        "edited_at": None,
+        "reply_to": None,
+        "reactions": []
+    }
+
+    socketio.emit(
+        "new_message",
+        message_data,
+        to=f"user_{receiver.id}"
+    )
+
+    socketio.emit(
+        "message_sent",
+        message_data,
+        to=f"user_{current_user.id}"
+    )
+
+    return jsonify({
+        "message": "Reel shared successfully.",
+        "data": message_data
+    }), 201
+
+
 @chat_bp.route("/conversation/<int:user_id>", methods=["GET"])
 @login_required
 def conversation(user_id):
@@ -1424,6 +1513,73 @@ def conversation(user_id):
     }), 200
 
 
+
+# ---------------------------------------------------------
+# BLACK PILL CALL HISTORY API
+# ---------------------------------------------------------
+
+@chat_bp.route("/call-history", methods=["GET"])
+@login_required
+def get_call_history():
+    """Return call history for the authenticated user."""
+
+    from sqlalchemy import or_
+
+    user_id = current_user.id
+
+    records = (
+        CallHistory.query
+        .filter(
+            or_(
+                CallHistory.caller_id == user_id,
+                CallHistory.recipient_id == user_id
+            )
+        )
+        .order_by(CallHistory.started_at.desc())
+        .limit(100)
+        .all()
+    )
+
+    results = []
+
+    for record in records:
+        is_outgoing = record.caller_id == user_id
+
+        other_user = (
+            record.recipient
+            if is_outgoing
+            else record.caller
+        )
+
+        results.append({
+            "id": record.id,
+            "call_id": record.call_id,
+            "other_user_id": other_user.id,
+            "other_username": other_user.username,
+            "direction": "outgoing" if is_outgoing else "incoming",
+            "call_type": record.call_type,
+            "status": record.status,
+            "duration_seconds": record.duration_seconds,
+            "started_at": (
+                record.started_at.isoformat()
+                if record.started_at else None
+            ),
+            "answered_at": (
+                record.answered_at.isoformat()
+                if record.answered_at else None
+            ),
+            "ended_at": (
+                record.ended_at.isoformat()
+                if record.ended_at else None
+            )
+        })
+
+    return jsonify({
+        "success": True,
+        "calls": results
+    }), 200
+
+
 # ---------------------------------------------------------
 # Socket.IO real-time chat
 # ---------------------------------------------------------
@@ -1479,6 +1635,66 @@ def socket_connect():
 active_calls = {}
 
 
+
+# ---------------------------------------------------------
+# BLACK PILL MISSED CALL TIMEOUT
+# ---------------------------------------------------------
+
+def expire_unanswered_call(call_id, app):
+    """Expire an unanswered call after 30 seconds."""
+
+    socketio.sleep(30)
+
+    from datetime import datetime, timezone
+
+    with app.app_context():
+        call = active_calls.get(call_id)
+
+        # Do nothing if the call was answered or already ended.
+        if call is None or call["status"] != "ringing":
+            return
+
+        call_record = CallHistory.query.filter_by(
+            call_id=call_id
+        ).first()
+
+        if call_record is not None:
+            try:
+                call_record.status = "missed"
+                call_record.ended_at = datetime.now(timezone.utc)
+                call_record.duration_seconds = 0
+                db.session.commit()
+            except Exception:
+                db.session.rollback()
+                print(f"Unable to expire call: {call_id}")
+                return
+
+        caller_id = call["caller_id"]
+        recipient_id = call["recipient_id"]
+
+        del active_calls[call_id]
+
+        payload = {
+            "call_id": call_id,
+            "reason": "missed",
+            "ended_by": None
+        }
+
+        socketio.emit(
+            "call_ended",
+            payload,
+            to=f"user_{caller_id}"
+        )
+
+        socketio.emit(
+            "call_ended",
+            payload,
+            to=f"user_{recipient_id}"
+        )
+
+        print(f"Missed call recorded: {call_id}")
+
+
 @socketio.on("call_user")
 def socket_call_user(data):
     """Send an incoming voice/video call notification."""
@@ -1531,6 +1747,25 @@ def socket_call_user(data):
 
     call_id = str(uuid.uuid4())
 
+    # Save the outgoing call to PostgreSQL.
+    call_record = CallHistory(
+        call_id=call_id,
+        caller_id=current_user.id,
+        recipient_id=recipient_id,
+        call_type=call_type,
+        status="ringing"
+    )
+
+    try:
+        db.session.add(call_record)
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
+        return {
+            "success": False,
+            "error": "Unable to save call history."
+        }
+
     active_calls[call_id] = {
         "caller_id": current_user.id,
         "recipient_id": recipient_id,
@@ -1547,6 +1782,15 @@ def socket_call_user(data):
             "call_type": call_type
         },
         to=f"user_{recipient_id}"
+    )
+
+    # Automatically mark unanswered calls as missed.
+    from flask import current_app
+
+    socketio.start_background_task(
+        expire_unanswered_call,
+        call_id,
+        current_app._get_current_object()
     )
 
     return {
@@ -1578,6 +1822,30 @@ def socket_accept_call(data):
 
     if call["status"] != "ringing":
         return {"success": False, "error": "Call is not ringing."}
+
+    # Record when the recipient answers the call.
+    from datetime import datetime, timezone
+
+    call_record = CallHistory.query.filter_by(
+        call_id=call_id
+    ).first()
+
+    if call_record is None:
+        return {
+            "success": False,
+            "error": "Call history record not found."
+        }
+
+    try:
+        call_record.status = "answered"
+        call_record.answered_at = datetime.now(timezone.utc)
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
+        return {
+            "success": False,
+            "error": "Unable to update call history."
+        }
 
     call["status"] = "accepted"
 
@@ -1614,6 +1882,26 @@ def socket_reject_call(data):
 
     if call["status"] != "ringing":
         return {"success": False, "error": "Call is not ringing."}
+
+    # Save rejected call status to PostgreSQL.
+    from datetime import datetime, timezone
+
+    call_record = CallHistory.query.filter_by(
+        call_id=call_id
+    ).first()
+
+    if call_record is not None:
+        try:
+            call_record.status = "rejected"
+            call_record.ended_at = datetime.now(timezone.utc)
+            call_record.duration_seconds = 0
+            db.session.commit()
+        except Exception:
+            db.session.rollback()
+            return {
+                "success": False,
+                "error": "Unable to update rejected call history."
+            }
 
     socketio.emit(
         "call_rejected",
@@ -1660,6 +1948,52 @@ def socket_end_call(data):
         if current_user.id == caller_id
         else caller_id
     )
+
+    # Record the completed or cancelled call in PostgreSQL.
+    from datetime import datetime, timezone
+
+    call_record = CallHistory.query.filter_by(
+        call_id=call_id
+    ).first()
+
+    if call_record is not None:
+        try:
+            ended_at = datetime.now(timezone.utc)
+
+            call_record.ended_at = ended_at
+
+            if call_record.answered_at is not None:
+                answered_at = call_record.answered_at
+
+                # PostgreSQL may return a naive datetime.
+                if answered_at.tzinfo is None:
+                    answered_at = answered_at.replace(
+                        tzinfo=timezone.utc
+                    )
+
+                duration = (
+                    ended_at - answered_at
+                ).total_seconds()
+
+                call_record.duration_seconds = max(
+                    0,
+                    int(duration)
+                )
+
+                call_record.status = "completed"
+
+            else:
+                call_record.duration_seconds = 0
+                call_record.status = "cancelled"
+
+            db.session.commit()
+
+        except Exception:
+            db.session.rollback()
+            return {
+                "success": False,
+                "error": "Unable to save completed call history."
+            }
 
     del active_calls[call_id]
 
@@ -2508,6 +2842,51 @@ def socket_disconnect():
                     if user_id == call["caller_id"]
                     else call["caller_id"]
                 )
+
+                # Persist missed, cancelled, or completed calls.
+                from datetime import datetime, timezone
+
+                call_record = CallHistory.query.filter_by(
+                    call_id=call_id
+                ).first()
+
+                if call_record is not None:
+                    try:
+                        ended_at = datetime.now(timezone.utc)
+                        call_record.ended_at = ended_at
+
+                        if call_record.answered_at is not None:
+                            answered_at = call_record.answered_at
+
+                            if answered_at.tzinfo is None:
+                                answered_at = answered_at.replace(
+                                    tzinfo=timezone.utc
+                                )
+
+                            duration = (
+                                ended_at - answered_at
+                            ).total_seconds()
+
+                            call_record.duration_seconds = max(
+                                0, int(duration)
+                            )
+                            call_record.status = "completed"
+
+                        elif user_id == call["recipient_id"]:
+                            call_record.status = "missed"
+                            call_record.duration_seconds = 0
+
+                        else:
+                            call_record.status = "cancelled"
+                            call_record.duration_seconds = 0
+
+                        db.session.commit()
+
+                    except Exception:
+                        db.session.rollback()
+                        print(
+                            f"Failed to update call history: {call_id}"
+                        )
 
                 del active_calls[call_id]
 

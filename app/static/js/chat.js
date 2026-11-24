@@ -115,17 +115,41 @@ async function loadGroups() {
             groupElement.className = "user-item group-item";
             groupElement.dataset.groupId = group.id;
 
+            const avatarElement = document.createElement("div");
+            avatarElement.className = "group-profile-avatar";
+
+            if (group.picture_url) {
+                const avatarImage = document.createElement("img");
+                avatarImage.src = group.picture_url;
+                avatarImage.alt = group.name + " group picture";
+                avatarImage.loading = "lazy";
+
+                avatarImage.onerror = () => {
+                    avatarElement.textContent = "👥";
+                };
+
+                avatarElement.appendChild(avatarImage);
+            } else {
+                avatarElement.textContent = "👥";
+            }
+
+            groupElement.appendChild(avatarElement);
+
+            const groupDetails = document.createElement("div");
+            groupDetails.className = "group-profile-details";
+
             const nameElement = document.createElement("div");
             nameElement.className = "user-name";
-            nameElement.textContent = "👥 " + group.name;
+            nameElement.textContent = group.name;
 
             const detailsElement = document.createElement("div");
             detailsElement.className = "user-status";
             detailsElement.textContent =
                 group.member_count + " members";
 
-            groupElement.appendChild(nameElement);
-            groupElement.appendChild(detailsElement);
+            groupDetails.appendChild(nameElement);
+            groupDetails.appendChild(detailsElement);
+            groupElement.appendChild(groupDetails);
 
             // Display persistent unread group message count.
             const unreadBadge = document.createElement("span");
@@ -257,6 +281,43 @@ function renderGroupMessage(message) {
     ) {
         row.classList.add("sent");
     }
+
+    // BLACK PILL — GROUP MESSAGE PROFILE AVATAR
+    row.classList.add("group-message-with-avatar");
+
+    const avatarElement = document.createElement("div");
+    avatarElement.className = "group-message-avatar";
+
+    const picture = message.sender_profile_picture;
+
+    const validPicture =
+        typeof picture === "string" &&
+        /^[a-f0-9]{32}\.jpg$/.test(picture);
+
+    if (validPicture) {
+        const avatarImage = document.createElement("img");
+
+        avatarImage.src =
+            "/auth/profile/pictures/" +
+            encodeURIComponent(picture);
+
+        avatarImage.alt =
+            (message.sender_username || "User") +
+            " profile picture";
+
+        avatarImage.loading = "lazy";
+
+        avatarImage.onerror = () => {
+            avatarImage.remove();
+            avatarElement.textContent = "👤";
+        };
+
+        avatarElement.appendChild(avatarImage);
+    } else {
+        avatarElement.textContent = "👤";
+    }
+
+    row.appendChild(avatarElement);
 
     const bubble = document.createElement("div");
     bubble.className = "message-bubble";
@@ -571,6 +632,48 @@ async function selectGroup(group, groupElement) {
     conversationNameElement.textContent = group.name;
     conversationStatusElement.textContent =
         group.member_count + " members";
+
+    // Display the selected group's profile picture.
+    const groupHeaderAvatar = document.getElementById(
+        "group-header-avatar"
+    );
+
+    if (groupHeaderAvatar) {
+        groupHeaderAvatar.replaceChildren();
+
+        if (group.picture_url) {
+            const image = document.createElement("img");
+            image.src = group.picture_url;
+            image.alt = group.name + " group picture";
+
+            image.onerror = () => {
+                groupHeaderAvatar.textContent = "👥";
+            };
+
+            groupHeaderAvatar.appendChild(image);
+        } else {
+            groupHeaderAvatar.textContent = "👥";
+        }
+
+        groupHeaderAvatar.hidden = false;
+    }
+
+    // Only administrators can see the picture upload controls.
+    const groupPictureControls = document.getElementById(
+        "group-picture-controls"
+    );
+
+    if (groupPictureControls) {
+        groupPictureControls.hidden = group.role !== "admin";
+    }
+
+    const groupPictureStatus = document.getElementById(
+        "group-picture-status"
+    );
+
+    if (groupPictureStatus) {
+        groupPictureStatus.textContent = "";
+    }
 
     messageInput.disabled = false;
     sendButton.disabled = false;
@@ -899,6 +1002,38 @@ async function loadUsers() {
         userElement.className = "user-item";
         userElement.dataset.userId = user.id;
 
+        // BLACK PILL — CONTACT PROFILE PICTURE
+        const avatarElement = document.createElement("div");
+        avatarElement.className = "contact-profile-avatar";
+
+        const validPicture =
+            typeof user.profile_picture === "string" &&
+            /^[a-f0-9]{32}\.jpg$/.test(user.profile_picture);
+
+        if (validPicture) {
+            const avatarImage = document.createElement("img");
+
+            avatarImage.src =
+                "/auth/profile/pictures/" +
+                encodeURIComponent(user.profile_picture);
+
+            avatarImage.alt = "";
+            avatarImage.loading = "lazy";
+
+            avatarImage.onerror = () => {
+                avatarElement.textContent = "👤";
+            };
+
+            avatarElement.appendChild(avatarImage);
+        } else {
+            avatarElement.textContent = "👤";
+        }
+
+        userElement.appendChild(avatarElement);
+
+        const contactDetails = document.createElement("div");
+        contactDetails.className = "contact-profile-details";
+
         const nameRow = document.createElement("div");
         nameRow.className = "user-item-name-row";
 
@@ -949,11 +1084,17 @@ async function loadUsers() {
         statusElement.className = "user-item-status";
         statusElement.dataset.statusUserId = user.id;
 
-        userElement.appendChild(nameRow);
-        userElement.appendChild(previewRow);
-        userElement.appendChild(statusElement);
+        contactDetails.appendChild(nameRow);
+        contactDetails.appendChild(previewRow);
+        contactDetails.appendChild(statusElement);
+
+        userElement.appendChild(contactDetails);
 
         updateUserStatus(user.id);
+
+        // BLACKPILL_MARKETPLACE_USER_REFERENCE_V1
+        // Preserve the complete user object for Marketplace navigation.
+        userElement.blackpillUser = user;
 
         userElement.addEventListener("click", () => {
             selectUser(user, userElement);
@@ -977,6 +1118,40 @@ async function selectUser(user, userElement) {
 
     selectedGroup = null;
     selectedUser = user;
+
+    // Hide group-specific profile controls in private chats.
+    const groupHeaderAvatar = document.getElementById(
+        "group-header-avatar"
+    );
+
+    if (groupHeaderAvatar) {
+        groupHeaderAvatar.hidden = true;
+        groupHeaderAvatar.replaceChildren();
+    }
+
+    const groupPictureControls = document.getElementById(
+        "group-picture-controls"
+    );
+
+    if (groupPictureControls) {
+        groupPictureControls.hidden = true;
+    }
+
+    const groupPictureInput = document.getElementById(
+        "group-picture-input"
+    );
+
+    if (groupPictureInput) {
+        groupPictureInput.value = "";
+    }
+
+    const groupPictureStatus = document.getElementById(
+        "group-picture-status"
+    );
+
+    if (groupPictureStatus) {
+        groupPictureStatus.textContent = "";
+    }
 
     updateCallButtons();
 
@@ -1339,6 +1514,56 @@ function renderMessage(message) {
 
         content.appendChild(downloadLink);
 
+    // BLACKPILL_REEL_MESSAGE_RENDER_V1
+    } else if (message.message_type === "reel") {
+        content.classList.add("reel-message-content");
+
+        const reelId = Number(message.reel_id || message.content);
+
+        const card = document.createElement("div");
+        card.className = "chat-reel-card";
+
+        card.style.cssText = `
+            padding: 14px;
+            border-radius: 12px;
+            background: rgba(255, 255, 255, 0.08);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            min-width: 180px;
+        `;
+
+        const title = document.createElement("div");
+        title.textContent = "🎬 Shared Reel";
+        title.style.cssText = `
+            font-weight: 700;
+            margin-bottom: 10px;
+        `;
+
+        card.appendChild(title);
+
+        if (Number.isSafeInteger(reelId) && reelId > 0) {
+            const link = document.createElement("a");
+
+            link.href = `/reels?reel_id=${reelId}`;
+            link.textContent = "▶ Watch Reel on Candy";
+
+            link.style.cssText = `
+                display: inline-block;
+                padding: 9px 12px;
+                border-radius: 8px;
+                background: #1976d2;
+                color: #ffffff;
+                text-decoration: none;
+                font-weight: 600;
+            `;
+
+            card.appendChild(link);
+        } else {
+            const unavailable = document.createElement("div");
+            unavailable.textContent = "Reel unavailable";
+            card.appendChild(unavailable);
+        }
+
+        content.appendChild(card);
     } else if (message.message_type === "contact") {
         content.classList.add("contact-message-content");
         content.appendChild(createSharedContactCard(message));
@@ -2416,6 +2641,29 @@ socket.on("group_message_notification", (notification) => {
         return;
     }
 
+    // Display desktop notifications while Black Pill is in the background.
+    if (window.BlackPillNotifications) {
+        const groupName =
+            notification.group_name || "Group Chat";
+
+        const senderName =
+            notification.sender_username || "Someone";
+
+        const preview =
+            typeof notification.content === "string" &&
+            notification.content.trim()
+                ? notification.content.slice(0, 120)
+                : `Sent a ${notification.message_type || "message"}`;
+
+        window.BlackPillNotifications.show(
+            `👥 ${groupName}`,
+            {
+                body: `${senderName}: ${preview}`,
+                tag: `group-message-${groupId}`
+            }
+        );
+    }
+
     // The currently selected group is already being viewed.
     if (
         selectedGroup &&
@@ -2543,6 +2791,28 @@ socket.on("message_sent", (message) => {
 
 socket.on("new_message", (message) => {
     updateConversationPreview(message);
+
+    // Display a desktop notification when Black Pill is in the background.
+    if (
+        window.BlackPillNotifications &&
+        (!currentUser ||
+            Number(message.sender_id) !== Number(currentUser.id))
+    ) {
+        const senderName =
+            message.sender_username ||
+            message.username ||
+            "New message";
+
+        const messagePreview =
+            typeof message.content === "string"
+                ? message.content.slice(0, 120)
+                : "You received a new message.";
+
+        window.BlackPillNotifications.show(senderName, {
+            body: messagePreview,
+            tag: `private-message-${message.sender_id}`
+        });
+    }
 
     if (
         selectedUser &&
@@ -2711,6 +2981,141 @@ async function initializeChat() {
 
         await loadUsers();
         await loadGroups();
+
+        // BLACKPILL_MARKETPLACE_SELLER_CHAT_V1
+        // Open a seller's existing private chat from Marketplace.
+        const sellerParam = new URLSearchParams(
+            window.location.search
+        ).get("seller_id");
+
+        if (sellerParam !== null) {
+            const sellerId = Number(sellerParam);
+
+            if (
+                !Number.isSafeInteger(sellerId) ||
+                sellerId <= 0
+            ) {
+                console.warn("Invalid Marketplace seller ID.");
+
+            } else if (
+                currentUser &&
+                sellerId === Number(currentUser.id)
+            ) {
+                console.info(
+                    "You cannot start a private chat with yourself."
+                );
+
+            } else {
+                const sellerElement = Array.from(
+                    document.querySelectorAll(
+                        ".user-item[data-user-id]"
+                    )
+                ).find((element) => {
+                    return Number(element.dataset.userId) === sellerId;
+                });
+
+                if (sellerElement) {
+                    // BLACKPILL_MARKETPLACE_AWAIT_SELLER_CHAT_V2
+                    // Wait until the seller's conversation is loaded.
+                    const sellerUser = sellerElement.blackpillUser;
+
+                    if (
+                        !sellerUser ||
+                        Number(sellerUser.id) !== sellerId
+                    ) {
+                        throw new Error(
+                            "Marketplace seller information unavailable."
+                        );
+                    }
+
+                    await selectUser(sellerUser, sellerElement);
+
+                    sellerElement.scrollIntoView({
+                        behavior: "smooth",
+                        block: "nearest"
+                    });
+
+                    // BLACKPILL_MARKETPLACE_VERIFIED_INQUIRY_V1
+                    // Retrieve product information from PostgreSQL.
+                    // Never send a message automatically.
+                    const params = new URLSearchParams(
+                        window.location.search
+                    );
+
+                    const productId = params.get("product_id");
+
+                    if (
+                        productId &&
+                        /^\d+$/.test(productId) &&
+                        !messageInput.value.trim()
+                    ) {
+                        try {
+                            const response = await fetch(
+                                "/api/marketplace/products/" +
+                                encodeURIComponent(productId),
+                                {
+                                    credentials: "same-origin",
+                                    headers: {
+                                        "Accept": "application/json"
+                                    }
+                                }
+                            );
+
+                            if (!response.ok) {
+                                throw new Error(
+                                    "Product is unavailable."
+                                );
+                            }
+
+                            const data = await response.json();
+                            const product = data.product;
+
+                            if (
+                                !data.success ||
+                                !product ||
+                                Number(product.id) !== Number(productId) ||
+                                Number(product.seller_id) !== sellerId ||
+                                product.status !== "available" ||
+                                product.currency !== "ZAR"
+                            ) {
+                                throw new Error(
+                                    "Marketplace product verification failed."
+                                );
+                            }
+
+                            // Avoid overwriting anything typed during fetch.
+                            if (!messageInput.value.trim()) {
+                                const formattedPrice =
+                                    new Intl.NumberFormat("en-ZA", {
+                                        style: "currency",
+                                        currency: "ZAR"
+                                    }).format(Number(product.price));
+
+                                messageInput.value =
+                                    "Hello, I'm interested in your " +
+                                    String(product.title).slice(0, 120) +
+                                    " listing (" +
+                                    formattedPrice +
+                                    ") on Black Pill Marketplace. " +
+                                    "Is it still available?";
+
+                                messageInput.focus();
+                            }
+
+                        } catch (error) {
+                            console.error(
+                                "Marketplace inquiry error:",
+                                error
+                            );
+                        }
+                    }
+                } else {
+                    console.warn(
+                        "Marketplace seller not found in chat users."
+                    );
+                }
+            }
+        }
 
     } catch (error) {
         console.error("Chat initialization error:", error);
@@ -3028,6 +3433,9 @@ let activeGroupCallGroupId = null;
 // WebRTC connections for group participants.
 const groupPeerConnections = new Map();
 
+// Usernames displayed on group video tiles.
+const groupParticipantNames = new Map();
+
 // Local microphone and camera stream.
 let groupLocalStream = null;
 
@@ -3156,6 +3564,87 @@ function startPrivateCall(callType) {
     );
 }
 
+// =========================================================
+// BLACK PILL CALL AGAIN
+// =========================================================
+
+window.blackpillCallAgain = async function(userId, callType) {
+    const recipientId = Number(userId);
+
+    if (
+        !Number.isSafeInteger(recipientId) ||
+        recipientId <= 0 ||
+        !["voice", "video"].includes(callType)
+    ) {
+        blackpillAlert("Invalid call recipient or call type.");
+        return;
+    }
+
+    if (activeCallId || activeGroupCallId) {
+        blackpillAlert("You already have an active call.");
+        return;
+    }
+
+    if (!socket.connected) {
+        blackpillAlert("Connection lost. Please reconnect.");
+        return;
+    }
+
+    if (currentUser && recipientId === Number(currentUser.id)) {
+        blackpillAlert("You cannot call yourself.");
+        return;
+    }
+
+    const userElement = Array.from(
+        document.querySelectorAll(".user-item[data-user-id]")
+    ).find(element => Number(element.dataset.userId) === recipientId);
+
+    if (!userElement) {
+        blackpillAlert(
+            "This user is not available in your contacts list."
+        );
+        return;
+    }
+
+    const response = await fetch("/chat/users");
+
+    if (!response.ok) {
+        blackpillAlert("Could not load contact information.");
+        return;
+    }
+
+    const data = await response.json();
+
+    const user = (data.users || []).find(
+        item => Number(item.id) === recipientId
+    );
+
+    if (!user) {
+        blackpillAlert("User not found.");
+        return;
+    }
+
+    try {
+        await selectUser(user, userElement);
+
+        // Return the sidebar to Chats.
+        document.getElementById("chats-tab-button")?.click();
+
+        // Recheck call state after asynchronous conversation selection.
+        if (activeCallId || activeGroupCallId) {
+            blackpillAlert("You already have an active call.");
+            return;
+        }
+
+        startPrivateCall(callType);
+
+    } catch (error) {
+        console.error("Black Pill Call Again error:", error);
+        blackpillAlert("Could not start the call. Please try again.");
+    }
+};
+
+
 startVoiceCallButton.addEventListener("click", () => {
     if (selectedGroup) {
         startGroupCall("voice");
@@ -3192,6 +3681,28 @@ socket.on("incoming_group_call", async (data) => {
     const callType = data.call_type === "video"
         ? "video"
         : "voice";
+
+    // Notify users when Black Pill is running in the background.
+    if (window.BlackPillNotifications) {
+        const callerName =
+            data.caller_username || "Someone";
+
+        const groupName =
+            data.group_name || "Group Chat";
+
+        const notificationTitle =
+            callType === "video"
+                ? "📹 Incoming Group Video Call"
+                : "📞 Incoming Group Voice Call";
+
+        window.BlackPillNotifications.show(
+            notificationTitle,
+            {
+                body: `${callerName} started a ${callType} call in ${groupName}.`,
+                tag: `incoming-group-call-${data.call_id}`
+            }
+        );
+    }
 
     const accepted = await blackpillConfirm(
         `${data.caller_username} started a group ${callType} call ` +
@@ -3231,6 +3742,20 @@ socket.on("incoming_group_call", async (data) => {
             activeGroupCallId = response.call_id;
             activeGroupCallType = response.call_type;
             activeGroupCallGroupId = data.group_id;
+
+            // Remember usernames of participants already in the call.
+            groupParticipantNames.clear();
+
+            for (const participant of response.participant_details || []) {
+                const participantId = Number(participant.user_id);
+
+                if (Number.isInteger(participantId) && participantId > 0) {
+                    groupParticipantNames.set(
+                        participantId,
+                        participant.username || `User ${participantId}`
+                    );
+                }
+            }
 
             // The join acknowledgement has arrived.
             pendingGroupJoinCallId = null;
@@ -3324,6 +3849,25 @@ socket.on("incoming_call", (data) => {
             : "Incoming Voice Call";
 
     incomingCallScreen.hidden = false;
+
+    // Notify the user when Black Pill is in a background tab.
+    if (window.BlackPillNotifications) {
+        const callerName =
+            data.caller_username || "Someone";
+
+        const notificationTitle =
+            callType === "video"
+                ? "📹 Incoming Video Call"
+                : "📞 Incoming Voice Call";
+
+        window.BlackPillNotifications.show(
+            notificationTitle,
+            {
+                body: `${callerName} is calling you.`,
+                tag: `incoming-call-${data.call_id}`
+            }
+        );
+    }
 });
 
 acceptIncomingCallButton.addEventListener("click", () => {
@@ -3846,13 +4390,25 @@ socket.on("group_call_participant_left", (data) => {
     if (mediaElement) {
         mediaElement.pause();
         mediaElement.srcObject = null;
-        mediaElement.remove();
+
+        const participantTile = mediaElement.closest(
+            ".blackpill-group-participant-tile"
+        );
+
+        if (participantTile) {
+            participantTile.remove();
+        } else {
+            mediaElement.remove();
+        }
 
         groupRemoteMediaElements.delete(participantId);
     }
 
     // Remove any pending ICE candidates.
     pendingGroupIceCandidates.delete(participantId);
+
+    // Forget the departed participant's username.
+    groupParticipantNames.delete(participantId);
 
     console.log(
         "Group participant left:",
@@ -3876,9 +4432,16 @@ socket.on("group_call_participant_joined", async (data) => {
         return;
     }
 
+    // Remember the new participant's username.
+    groupParticipantNames.set(
+        participantId,
+        data.username || `User ${participantId}`
+    );
+
     console.log(
         "New participant joined group call:",
-        participantId
+        participantId,
+        groupParticipantNames.get(participantId)
     );
 
     try {
@@ -4067,6 +4630,16 @@ function handleGroupMediaFailure(error) {
 }
 
 function cleanupGroupWebRTCCall() {
+    // Clear usernames from the previous group call.
+    groupParticipantNames.clear();
+
+    // Restore the private-call layout when the group call ends.
+    if (callMediaPanel) {
+        callMediaPanel.classList.remove(
+            "blackpill-group-call-active"
+        );
+    }
+
     // Clear call state first to invalidate pending operations.
     activeGroupCallId = null;
     activeGroupCallType = null;
@@ -4149,6 +4722,9 @@ function showGroupCallMediaPanel() {
         return;
     }
 
+    // Activate the dedicated group video layout.
+    callMediaPanel.classList.add("blackpill-group-call-active");
+
     callMediaPanel.hidden = false;
     callMediaPanel.style.display = "flex";
 
@@ -4196,19 +4772,62 @@ function displayGroupRemoteStream(participantId, stream) {
 
         mediaElement.dataset.participantId = String(userId);
 
-        container.appendChild(mediaElement);
+        // Create a participant tile containing video and username.
+        const participantTile = document.createElement("div");
+        participantTile.className = "blackpill-group-participant-tile";
+        participantTile.dataset.participantId = String(userId);
+
+        const participantLabel = document.createElement("div");
+        participantLabel.className = "blackpill-group-participant-name";
+
+        participantLabel.textContent =
+            groupParticipantNames.get(userId) || `User ${userId}`;
+
+        participantTile.appendChild(mediaElement);
+        participantTile.appendChild(participantLabel);
+
+        container.appendChild(participantTile);
 
         groupRemoteMediaElements.set(userId, mediaElement);
     }
 
-    mediaElement.srcObject = stream;
+    // Refresh the participant label when their username is known.
+    const participantTile = mediaElement.closest(
+        ".blackpill-group-participant-tile"
+    );
 
-    mediaElement.play().catch((error) => {
-        console.warn(
-            "Group media autoplay was blocked:",
-            error
-        );
-    });
+    const participantLabel = participantTile?.querySelector(
+        ".blackpill-group-participant-name"
+    );
+
+    if (participantLabel) {
+        participantLabel.textContent =
+            groupParticipantNames.get(userId) || `User ${userId}`;
+    }
+
+    // Preserve the existing MediaStream when additional
+    // audio or video tracks arrive.
+    if (mediaElement.srcObject !== stream) {
+        mediaElement.srcObject = stream;
+    }
+
+    // Avoid overlapping playback requests.
+    if (mediaElement.paused && !mediaElement._groupPlayPending) {
+        mediaElement._groupPlayPending = true;
+
+        mediaElement.play()
+            .catch((error) => {
+                if (error.name !== "AbortError") {
+                    console.warn(
+                        "Group media playback failed:",
+                        error
+                    );
+                }
+            })
+            .finally(() => {
+                mediaElement._groupPlayPending = false;
+            });
+    }
 
     console.log(
         "Displaying group media for participant:",
@@ -4267,11 +4886,45 @@ function createGroupPeerConnection(participantId) {
     };
 
     connection.onconnectionstatechange = () => {
+        const state = connection.connectionState;
+
         console.log(
             "Group peer connection:",
             userId,
-            connection.connectionState
+            state
         );
+
+        const statusElement = document.getElementById(
+            "webrtc-status"
+        );
+
+        if (!statusElement || !activeGroupCallId) {
+            return;
+        }
+
+        // Determine the overall group connection state.
+        const connections = [
+            ...groupPeerConnections.values()
+        ];
+
+        const states = connections.map(
+            peer => peer.connectionState
+        );
+
+        if (states.includes("connected")) {
+            statusElement.textContent = "🟢 Call Connected";
+        } else if (
+            states.includes("connecting") ||
+            states.includes("new")
+        ) {
+            statusElement.textContent = "🟡 Connecting Call...";
+        } else if (states.includes("failed")) {
+            statusElement.textContent = "🔴 Connection Failed";
+        } else if (states.includes("disconnected")) {
+            statusElement.textContent = "🔴 Call Disconnected";
+        } else {
+            statusElement.textContent = "Preparing Call...";
+        }
     };
 
     return connection;
@@ -4324,7 +4977,17 @@ function createPeerConnection() {
         const status = document.getElementById("webrtc-status");
 
         if (status) {
-            status.textContent = "WebRTC: " + state;
+            const callStatusMessages = {
+                connected: "🟢 Call Connected",
+                connecting: "🟡 Connecting Call...",
+                disconnected: "🔴 Call Disconnected",
+                failed: "🔴 Connection Failed",
+                closed: "Call Ended",
+                new: "Preparing Call..."
+            };
+
+            status.textContent =
+                callStatusMessages[state] || "Call Status: " + state;
         }
     };
 
@@ -5665,7 +6328,49 @@ document.getElementById("call-microphone-control")
 
 document.getElementById("call-mute-control")
     ?.addEventListener("click", () => {
-        setCallMicrophoneEnabled(false);
+        const stream = activeGroupCallId
+            ? groupLocalStream
+            : activeCallId
+                ? localCallStream
+                : null;
+
+        const audioTrack = stream?.getAudioTracks()[0];
+
+        if (!audioTrack) {
+            blackpillAlert(
+                "No active microphone is available.",
+                "Microphone"
+            );
+            return;
+        }
+
+        const enableMicrophone = !audioTrack.enabled;
+
+        setCallMicrophoneEnabled(enableMicrophone);
+
+        const button =
+            document.getElementById("call-mute-control");
+
+        if (button) {
+            button.firstChild.textContent =
+                enableMicrophone ? "🎤" : "🔇";
+
+            const label = button.querySelector("span");
+
+            if (label) {
+                label.textContent =
+                    enableMicrophone ? "Mute" : "Unmute";
+            }
+
+            button.title = enableMicrophone
+                ? "Mute microphone"
+                : "Unmute microphone";
+
+            button.setAttribute(
+                "aria-label",
+                button.title
+            );
+        }
     });
 
 
@@ -5717,10 +6422,364 @@ function setCallCameraEnabled(enabled) {
 
 document.getElementById("call-video-control")
     ?.addEventListener("click", () => {
-        setCallCameraEnabled(true);
+        const stream = activeGroupCallId
+            ? groupLocalStream
+            : activeCallId
+                ? localCallStream
+                : null;
+
+        const videoTrack = stream?.getVideoTracks()[0];
+
+        if (!videoTrack) {
+            blackpillAlert(
+                "Camera is unavailable. Start a video call to use it.",
+                "Camera"
+            );
+            return;
+        }
+
+        const enableCamera = !videoTrack.enabled;
+
+        setCallCameraEnabled(enableCamera);
+
+        const button =
+            document.getElementById("call-video-control");
+
+        if (button) {
+            button.firstChild.textContent =
+                enableCamera ? "📹" : "📷";
+
+            const label = button.querySelector("span");
+
+            if (label) {
+                label.textContent =
+                    enableCamera ? "Camera" : "Camera Off";
+            }
+
+            button.title = enableCamera
+                ? "Turn camera off"
+                : "Turn camera on";
+
+            button.setAttribute(
+                "aria-label",
+                button.title
+            );
+        }
     });
 
 document.getElementById("call-camera-off-control")
     ?.addEventListener("click", () => {
         setCallCameraEnabled(false);
     });
+
+
+// BLACK PILL CIRCULAR ANSWER CONTROL
+
+const circularAnswerButton =
+    document.getElementById("call-answer-control");
+
+function updateCircularAnswerButton() {
+    if (!circularAnswerButton) return;
+
+    const canAnswer =
+        !!pendingIncomingCall &&
+        !activeCallId &&
+        !activeGroupCallId;
+
+    circularAnswerButton.disabled = !canAnswer;
+
+    circularAnswerButton.setAttribute(
+        "aria-disabled",
+        String(!canAnswer)
+    );
+}
+
+circularAnswerButton?.addEventListener("click", () => {
+    if (!pendingIncomingCall) {
+        return;
+    }
+
+    document.getElementById("accept-incoming-call")?.click();
+});
+
+updateCircularAnswerButton();
+
+
+// BLACK PILL CALL CHAT MINIMIZE CONTROL
+
+const callChatControl =
+    document.getElementById("call-chat-control");
+
+const callMediaPanelForChat =
+    document.getElementById("call-media-panel");
+
+const returnToCallButton = document.createElement("button");
+
+returnToCallButton.id = "return-to-call-button";
+returnToCallButton.type = "button";
+returnToCallButton.textContent = "Return to call";
+returnToCallButton.hidden = true;
+
+document.body.appendChild(returnToCallButton);
+
+callChatControl?.addEventListener("click", () => {
+    if (!callMediaPanelForChat) return;
+
+    callMediaPanelForChat.hidden = true;
+    returnToCallButton.hidden = false;
+
+    document.getElementById("message-input")?.focus();
+});
+
+returnToCallButton.addEventListener("click", () => {
+    if (!activeCallId && !activeGroupCallId) {
+        returnToCallButton.hidden = true;
+        return;
+    }
+
+    callMediaPanelForChat.hidden = false;
+    returnToCallButton.hidden = true;
+});
+
+setInterval(() => {
+    if (!activeCallId && !activeGroupCallId) {
+        returnToCallButton.hidden = true;
+    }
+}, 1000);
+
+
+
+// BLACK PILL MODERN SPEAKER TOGGLE
+
+const blackpillSpeakerButton =
+    document.getElementById("call-speaker-control");
+
+let blackpillSpeakerEnabled = false;
+
+blackpillSpeakerButton?.addEventListener("click", async () => {
+
+    const mediaElements = [remoteVideo, remoteAudio]
+        .filter(Boolean);
+
+    const supportsOutputSwitching = mediaElements.every(
+        element => typeof element.setSinkId === "function"
+    );
+
+    if (!supportsOutputSwitching) {
+        blackpillAlert(
+            "This browser does not support switching audio output devices. " +
+            "Use your system sound settings to choose a speaker.",
+            "Speaker"
+        );
+        return;
+    }
+
+    try {
+        let targetDeviceId = "";
+
+        if (!blackpillSpeakerEnabled) {
+
+            const devices =
+                await navigator.mediaDevices.enumerateDevices();
+
+            const outputs = devices.filter(
+                device => device.kind === "audiooutput"
+            );
+
+            const alternative = outputs.find(
+                device =>
+                    device.deviceId &&
+                    device.deviceId !== "default" &&
+                    device.deviceId !== "communications"
+            );
+
+            if (!alternative) {
+                blackpillAlert(
+                    "No alternative speaker output is available. " +
+                    "Connect another audio device or choose one in system settings.",
+                    "Speaker"
+                );
+                return;
+            }
+
+            targetDeviceId = alternative.deviceId;
+        }
+
+        await Promise.all(
+            mediaElements.map(element =>
+                element.setSinkId(targetDeviceId)
+            )
+        );
+
+        blackpillSpeakerEnabled = !blackpillSpeakerEnabled;
+
+        blackpillSpeakerButton.setAttribute(
+            "aria-pressed",
+            String(blackpillSpeakerEnabled)
+        );
+
+        blackpillSpeakerButton.title =
+            blackpillSpeakerEnabled
+                ? "Return to default audio output"
+                : "Switch audio output";
+
+        console.log(
+            "Speaker output:",
+            blackpillSpeakerEnabled ? "alternative" : "default"
+        );
+
+    } catch (error) {
+        console.error("Speaker switching failed:", error);
+
+        blackpillAlert(
+            "Unable to switch audio output. Check Firefox permissions " +
+            "or your system sound settings.",
+            "Speaker"
+        );
+    }
+});
+
+
+/* ============================================================
+   BLACK PILL — GROUP PROFILE PICTURE UPLOAD
+   ============================================================ */
+
+(function initializeGroupPictureUpload() {
+    const uploadButton = document.getElementById(
+        "group-picture-upload-button"
+    );
+
+    const pictureInput = document.getElementById(
+        "group-picture-input"
+    );
+
+    const statusElement = document.getElementById(
+        "group-picture-status"
+    );
+
+    if (!uploadButton || !pictureInput || !statusElement) {
+        return;
+    }
+
+    uploadButton.addEventListener("click", () => {
+        if (!selectedGroup || selectedGroup.role !== "admin") {
+            return;
+        }
+
+        pictureInput.click();
+    });
+
+    pictureInput.addEventListener("change", async () => {
+        const file = pictureInput.files[0];
+
+        if (!file || !selectedGroup) {
+            return;
+        }
+
+        const group = selectedGroup;
+
+        if (group.role !== "admin") {
+            pictureInput.value = "";
+            return;
+        }
+
+        if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+            statusElement.textContent =
+                "Please select a JPG, PNG, or WebP image.";
+            pictureInput.value = "";
+            return;
+        }
+
+        if (file.size > 5 * 1024 * 1024) {
+            statusElement.textContent =
+                "The image must be smaller than 5 MB.";
+            pictureInput.value = "";
+            return;
+        }
+
+        const formData = new FormData();
+        formData.append("picture", file);
+
+        uploadButton.disabled = true;
+        statusElement.textContent = "Uploading picture...";
+
+        try {
+            const response = await fetch(
+                `/groups/${group.id}/picture`,
+                {
+                    method: "POST",
+                    body: formData
+                }
+            );
+
+            const data = await response.json();
+
+            if (!response.ok) {
+                throw new Error(
+                    data.error || "Could not upload group picture."
+                );
+            }
+
+            group.profile_picture = data.profile_picture;
+            group.picture_url = data.picture_url;
+
+            const imageUrl =
+                data.picture_url + "?v=" +
+                encodeURIComponent(data.profile_picture);
+
+            // Update the selected group's header picture.
+            if (selectedGroup && selectedGroup.id === group.id) {
+                const headerAvatar = document.getElementById(
+                    "group-header-avatar"
+                );
+
+                if (headerAvatar) {
+                    const image = document.createElement("img");
+                    image.src = imageUrl;
+                    image.alt = group.name + " group picture";
+
+                    headerAvatar.replaceChildren(image);
+                    headerAvatar.hidden = false;
+                }
+
+                statusElement.textContent =
+                    "Group picture updated successfully.";
+            }
+
+            // Update the group picture in the sidebar.
+            const groupElement = Array.from(
+                document.querySelectorAll(
+                    ".group-item[data-group-id]"
+                )
+            ).find((element) => {
+                return Number(element.dataset.groupId) ===
+                    Number(group.id);
+            });
+
+            if (groupElement) {
+                const avatar = groupElement.querySelector(
+                    ".group-profile-avatar"
+                );
+
+                if (avatar) {
+                    const image = document.createElement("img");
+                    image.src = imageUrl;
+                    image.alt = group.name + " group picture";
+
+                    avatar.replaceChildren(image);
+                }
+            }
+
+        } catch (error) {
+            console.error("Group picture upload error:", error);
+
+            if (selectedGroup && selectedGroup.id === group.id) {
+                statusElement.textContent = error.message;
+            }
+
+        } finally {
+            uploadButton.disabled = false;
+            pictureInput.value = "";
+        }
+    });
+})();

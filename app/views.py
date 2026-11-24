@@ -27,3 +27,27 @@ def chat_page():
         return redirect(url_for("views.login_page"))
 
     return render_template("chat.html")
+
+
+# ========================================
+# BLACK PILL — REELS
+# ========================================
+
+@views_bp.route("/reels")
+def reels_page():
+    if not current_user.is_authenticated:
+        return redirect(url_for("views.login_page"))
+
+    return render_template("reels.html")
+
+
+# ========================================
+# BLACK PILL — MARKETPLACE
+# ========================================
+
+@views_bp.route("/marketplace")
+def marketplace_page():
+    if not current_user.is_authenticated:
+        return redirect(url_for("views.login_page"))
+
+    return render_template("marketplace.html")

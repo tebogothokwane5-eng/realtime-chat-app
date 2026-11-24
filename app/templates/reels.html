@@ -1,0 +1,884 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Reels | Candy</title>
+
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            background: #090b10;
+            color: white;
+            font-family: Arial, sans-serif;
+        }
+
+        header {
+            padding: 20px;
+            background: #121722;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        header h1 {
+            margin: 0;
+            font-size: 24px;
+        }
+
+        a {
+            color: #5de0a0;
+            text-decoration: none;
+        }
+
+        main {
+            min-height: 80vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            padding: 24px;
+        }
+
+        .reels-card {
+            width: min(100%, 420px);
+            min-height: 480px;
+            background: #161d2a;
+            border: 1px solid #303a4a;
+            border-radius: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 24px;
+        }
+
+        .reels-icon {
+            font-size: 70px;
+        }
+
+        p {
+            color: #aeb8c8;
+            line-height: 1.6;
+        }
+    
+        .reels-upload-section {
+            width: min(100%, 420px);
+            background: #161d2a;
+            border: 1px solid #303a4a;
+            border-radius: 20px;
+            padding: 24px;
+            margin-bottom: 24px;
+            text-align: left;
+        }
+
+        .reels-upload-section h2 {
+            text-align: center;
+        }
+
+        .reels-upload-section label {
+            display: block;
+            margin: 15px 0 8px;
+            color: #dce5f2;
+        }
+
+        .reels-upload-section input,
+        .reels-upload-section textarea {
+            width: 100%;
+            padding: 12px;
+            border: 1px solid #465166;
+            border-radius: 10px;
+            background: #0e1420;
+            color: white;
+        }
+
+        .reels-upload-section button {
+            width: 100%;
+            margin-top: 18px;
+            padding: 14px;
+            border: 0;
+            border-radius: 10px;
+            background: #5de0a0;
+            color: #07120c;
+            font-weight: bold;
+            cursor: pointer;
+        }
+
+        .reels-upload-section button:disabled {
+            opacity: 0.6;
+            cursor: wait;
+        }
+
+        #reels-upload-status {
+            min-height: 24px;
+            text-align: center;
+        }
+
+        .reels-feed-section {
+            width: min(100%, 420px);
+            margin-bottom: 24px;
+        }
+
+        .reels-feed-section h2 {
+            text-align: center;
+            margin-bottom: 20px;
+        }
+
+        .reel-post {
+            background: #161d2a;
+            border: 1px solid #303a4a;
+            border-radius: 18px;
+            overflow: hidden;
+            margin-bottom: 20px;
+        }
+
+        .reel-post-header {
+            padding: 14px;
+            font-weight: bold;
+            color: #5de0a0;
+        }
+
+        .reel-post img,
+        .reel-post video {
+            width: 100%;
+            display: block;
+            max-height: 600px;
+            object-fit: contain;
+            background: #000;
+        }
+
+        .reel-post-caption {
+            padding: 14px;
+            white-space: pre-wrap;
+            overflow-wrap: anywhere;
+        }
+
+        .reel-post-date {
+            padding: 0 14px 14px;
+            color: #9ba9bd;
+            font-size: 12px;
+        }
+
+        #reels-feed-status {
+            text-align: center;
+            color: #9ba9bd;
+        }
+
+        .reel-actions {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-top: 12px;
+            margin-bottom: 8px;
+        }
+
+        .reel-like-button {
+            background: #262638;
+            color: #ffffff;
+            border: 1px solid #44445c;
+            border-radius: 20px;
+            padding: 9px 16px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        .reel-like-button:hover {
+            background: #36364d;
+        }
+
+        .reel-like-button[aria-pressed="true"] {
+            border-color: #ff5478;
+            color: #ff8ca4;
+        }
+
+        .reel-like-button:disabled {
+            opacity: 0.6;
+            cursor: wait;
+        }
+
+
+        /* BLACKPILL_REEL_REACTION_PICKER_V1 */
+
+        .reel-post {
+            position: relative;
+        }
+
+        .reel-actions {
+            position: relative;
+            padding: 0 14px;
+        }
+
+        .reel-like-button[aria-pressed="true"] {
+            border-color: #5de0a0;
+            color: #5de0a0;
+        }
+
+        .reel-reaction-picker[hidden] {
+            display: none !important;
+        }
+
+        .reel-reaction-picker {
+            position: absolute;
+            bottom: calc(100% + 10px);
+            left: 14px;
+            z-index: 20;
+
+            display: flex;
+            align-items: center;
+            gap: 6px;
+
+            max-width: calc(100vw - 64px);
+            overflow-x: auto;
+
+            padding: 10px;
+            border: 1px solid #465166;
+            border-radius: 30px;
+
+            background: #202838;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+        }
+
+        .reel-reaction-picker button {
+            flex: 0 0 auto;
+            width: 38px;
+            height: 38px;
+
+            border: 0;
+            border-radius: 50%;
+
+            background: transparent;
+            color: white;
+            font-size: 25px;
+            cursor: pointer;
+
+            transition: transform 0.15s ease,
+                        background 0.15s ease;
+        }
+
+        .reel-reaction-picker button:hover,
+        .reel-reaction-picker button:focus-visible {
+            background: #39455b;
+            transform: scale(1.15);
+        }
+
+        .reel-reaction-picker button[aria-pressed="true"] {
+            background: #365c50;
+            outline: 2px solid #5de0a0;
+        }
+
+        @media (max-width: 480px) {
+            .reel-reaction-picker {
+                left: 0;
+                gap: 3px;
+                padding: 7px;
+            }
+
+            .reel-reaction-picker button {
+                width: 35px;
+                height: 35px;
+                font-size: 23px;
+            }
+        }
+
+    
+        /* BLACKPILL_THUMB_COLORS_V1 */
+
+        .reel-displayed-reaction {
+            display: inline-block;
+            font-size: 21px;
+            vertical-align: middle;
+        }
+
+        .reel-thumb-symbol {
+            color: #ffffff;
+            filter: grayscale(1) brightness(0) invert(1);
+        }
+
+        .reel-reaction-thumb-selected .reel-thumb-symbol {
+            filter: grayscale(1) brightness(0)
+                    saturate(100%) invert(79%)
+                    sepia(87%) saturate(1000%)
+                    hue-rotate(355deg);
+        }
+
+        .reel-like-button {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+
+        /* BLACKPILL_THUMB_DIRECT_COLORS_V2 */
+
+        .reel-thumb-symbol {
+            filter: none !important;
+            color: #ffffff !important;
+            font-family: "DejaVu Sans", sans-serif;
+            font-size: 24px;
+        }
+
+        .reel-reaction-thumb-selected .reel-thumb-symbol {
+            filter: none !important;
+            color: #ffd700 !important;
+        }
+
+
+        /* BLACKPILL_SVG_THUMB_V3 */
+
+        .reel-thumb-symbol {
+            display: inline-flex;
+            align-items: center;
+            color: #ffffff !important;
+            filter: none !important;
+        }
+
+        .reel-thumb-symbol svg {
+            display: block;
+            fill: currentColor;
+        }
+
+        .reel-reaction-thumb-selected .reel-thumb-symbol {
+            color: #ffd700 !important;
+            filter: none !important;
+        }
+
+
+        /* BLACKPILL_SELECTED_THUMB_YELLOW_V4 */
+
+        .reel-like-button .reel-thumb-symbol svg {
+            color: #ffffff;
+            fill: #ffffff;
+        }
+
+        .reel-like-button.reaction-thumb-selected
+        .reel-thumb-symbol svg {
+            color: #ffd700 !important;
+            fill: #ffd700 !important;
+        }
+
+        .reel-like-button.reel-reaction-thumb-selected
+        .reel-thumb-symbol svg {
+            color: #ffd700 !important;
+            fill: #ffd700 !important;
+        }
+
+
+        /* BLACKPILL_REACTION_HOVER_GAP_FIX_V1 */
+
+        .reel-reaction-picker {
+            bottom: 100%;
+        }
+
+        .reel-reaction-picker::after {
+            content: "";
+            position: absolute;
+            top: 100%;
+            left: 0;
+            width: 100%;
+            height: 12px;
+        }
+
+
+/* BLACKPILL_REELS_COMMENTS_DARK_UI_V2 */
+
+.reel-comments-button {
+    background: #263449;
+    color: #e5e7eb;
+    border: 1px solid #40516b;
+    border-radius: 20px;
+    padding: 8px 14px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.reel-comments-button:hover {
+    background: #344763;
+}
+
+.reel-comments-section {
+    background: #111827;
+    border-top: 1px solid #303d52;
+    padding: 16px;
+    margin-top: 12px;
+    border-radius: 0 0 14px 14px;
+}
+
+.reel-comments-section[hidden] {
+    display: none !important;
+}
+
+.reel-comment-form {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-bottom: 18px;
+}
+
+.reel-comment-input {
+    width: 100%;
+    min-height: 75px;
+    box-sizing: border-box;
+    padding: 12px;
+    background: #1c2738;
+    color: #ffffff;
+    border: 1px solid #3b4b63;
+    border-radius: 10px;
+    font: inherit;
+    resize: vertical;
+}
+
+.reel-comment-input:focus {
+    outline: none;
+    border-color: #3b82f6;
+}
+
+.reel-comment-input::placeholder {
+    color: #94a3b8;
+}
+
+.reel-comment-submit {
+    align-self: flex-end;
+    background: #2563eb;
+    color: white;
+    border: none;
+    border-radius: 8px;
+    padding: 10px 16px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.reel-comment-submit:hover {
+    background: #1d4ed8;
+}
+
+.reel-comment-submit:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.reel-comments-list {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.reel-comment-item {
+    background: #1c2738;
+    border: 1px solid #2f4058;
+    border-radius: 12px;
+    padding: 12px;
+    text-align: left;
+    overflow-wrap: anywhere;
+}
+
+.reel-comment-item strong {
+    display: block;
+    color: #38bdf8;
+    margin-bottom: 6px;
+    font-size: 14px;
+}
+
+.reel-comment-item p {
+    color: #e5e7eb;
+    margin: 6px 0;
+    line-height: 1.5;
+    font-size: 14px;
+}
+
+.reel-comment-item small {
+    display: block;
+    color: #94a3b8;
+    font-size: 11px;
+    margin-top: 8px;
+}
+
+.reel-comment-delete {
+    background: transparent;
+    color: #f87171;
+    border: 1px solid #7f1d1d;
+    border-radius: 7px;
+    padding: 6px 10px;
+    margin-top: 10px;
+    font-size: 12px;
+    cursor: pointer;
+}
+
+.reel-comment-delete:hover {
+    background: #7f1d1d;
+    color: white;
+}
+
+@media (max-width: 600px) {
+    .reel-comments-section {
+        padding: 12px;
+    }
+
+    .reel-comment-submit {
+        width: 100%;
+    }
+}
+
+
+/* CANDY_REELS_FEED_V1 */
+body { background: #05070b; overflow: hidden; }
+
+header {
+    position: fixed; top: 0; left: 0; right: 0; z-index: 40;
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 12px 16px !important;
+    background: linear-gradient(180deg, rgba(5,7,11,0.85), rgba(5,7,11,0)) !important;
+    border: none !important;
+}
+header h1 { margin: 0; font-size: 18px !important; }
+header a { padding: 6px 12px; border-radius: 999px; background: rgba(9,11,16,0.6); font-size: 13px; }
+
+main { padding: 0 !important; max-width: none !important; min-height: 0 !important; margin: 0 !important; }
+.reels-card { display: none !important; }
+.reels-feed-section { margin: 0 !important; padding: 0 !important; }
+.reels-feed-section > h2 { display: none; }
+
+#reels-feed-status {
+    position: fixed; top: 50%; left: 0; right: 0; z-index: 5;
+    text-align: center; color: #aeb8c8;
+}
+
+/* Vertical snap feed */
+#reels-feed-container {
+    position: fixed; inset: 0; z-index: 1;
+    overflow-y: auto;
+    scroll-snap-type: y mandatory;
+    scrollbar-width: none;
+    background: #05070b;
+}
+#reels-feed-container::-webkit-scrollbar { display: none; }
+
+.reel-post {
+    position: relative;
+    height: 100vh; height: 100dvh;
+    max-width: 460px; width: 100%;
+    margin: 0 auto !important;
+    padding: 0 !important;
+    border: none !important; border-radius: 0 !important;
+    background: #000 !important;
+    overflow: hidden;
+    scroll-snap-align: start; scroll-snap-stop: always;
+}
+@media (min-width: 700px) {
+    .reel-post { border-radius: 18px !important; height: calc(100dvh - 24px); margin: 12px auto !important; }
+}
+
+/* Media fills the card */
+.reel-post > img,
+.reel-post > video,
+.reel-post > div:not([class]) {
+    position: absolute !important; inset: 0;
+    width: 100% !important; height: 100% !important;
+    max-height: none !important;
+    object-fit: cover; margin: 0 !important;
+}
+.reel-post video, .reel-post > div:not([class]) video {
+    width: 100% !important; height: 100% !important; object-fit: cover;
+}
+.reel-post::after {
+    content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 45%;
+    background: linear-gradient(0deg, rgba(0,0,0,0.78), rgba(0,0,0,0));
+    pointer-events: none; z-index: 2;
+}
+
+/* Overlays */
+.reel-post-header {
+    position: absolute !important; left: 14px; bottom: 96px; z-index: 5;
+    padding: 0 !important; background: none !important; border: none !important;
+    font-weight: 700; font-size: 15px; color: #5de0a0 !important;
+}
+.reel-post-caption {
+    position: absolute !important; left: 14px; right: 84px; bottom: 56px; z-index: 5;
+    margin: 0 !important; padding: 0 !important;
+    font-size: 14px; line-height: 1.4; color: #fff;
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.reel-views-count {
+    position: absolute !important; left: 14px; bottom: 30px; z-index: 5;
+    margin: 0 !important; font-size: 12px; color: #c9d1de;
+}
+.reel-post-date {
+    position: absolute !important; left: 14px; bottom: 12px; z-index: 5;
+    margin: 0 !important; font-size: 11px; color: #8f9bb0;
+}
+
+/* Action rail on the right */
+.reel-actions {
+    position: absolute !important; right: 10px; bottom: 56px; z-index: 6;
+    display: flex !important; flex-direction: column; align-items: center; gap: 14px;
+    margin: 0 !important; padding: 0 !important; background: none !important;
+}
+.reel-actions button,
+.reel-post .reel-comments-button,
+.reel-post .reel-share-button {
+    min-width: 46px; min-height: 46px;
+    padding: 6px 8px !important;
+    border-radius: 999px !important;
+    background: rgba(9,11,16,0.55) !important;
+    border: 1px solid rgba(255,255,255,0.18) !important;
+    color: #fff !important;
+    backdrop-filter: blur(6px);
+    font-size: 13px; cursor: pointer;
+}
+.reel-actions button:hover { background: rgba(31,122,92,0.6) !important; }
+
+/* Comments as a bottom sheet */
+.reel-comments-section:not([hidden]) {
+    position: absolute; left: 0; right: 0; bottom: 0; z-index: 20;
+    max-height: 65%; overflow-y: auto;
+    padding: 14px !important;
+    background: #121722 !important;
+    border-top: 1px solid #2c3647;
+    border-radius: 18px 18px 0 0;
+    box-shadow: 0 -16px 40px rgba(0,0,0,0.6);
+}
+
+/* Upload: floating + button opens a panel */
+.reels-upload-section { display: none !important; }
+.reels-upload-section.candy-open {
+    display: block !important;
+    position: fixed; top: 0; right: 0; bottom: 0; z-index: 60;
+    width: min(420px, 100%); margin: 0 !important; padding: 70px 18px 24px !important;
+    overflow-y: auto; border-radius: 0 !important;
+    background: linear-gradient(180deg, #1a2233, #121722) !important;
+    border-left: 1px solid #2c3647 !important;
+    box-shadow: -20px 0 50px rgba(0,0,0,0.5);
+}
+#candyReelFab {
+    position: fixed; right: 18px; top: 58px; z-index: 70;
+    width: 46px; height: 46px; border-radius: 50%;
+    background: #5de0a0; color: #090b10; border: none;
+    font-size: 26px; line-height: 1; font-weight: 700; cursor: pointer;
+    box-shadow: 0 6px 18px rgba(0,0,0,0.5);
+}
+/* END CANDY_REELS_FEED_V1 */
+
+/* CANDY_REELS_FEED_V2 */
+/* Media fills the whole card */
+.reel-post img,
+.reel-post video {
+    position: absolute !important; inset: 0;
+    width: 100% !important; height: 100% !important;
+    max-height: none !important; object-fit: cover !important;
+    margin: 0 !important; z-index: 0;
+}
+.reel-post > div:not([class]) {
+    position: absolute !important; inset: 0; z-index: 0;
+    width: 100% !important; height: 100% !important; margin: 0 !important;
+}
+.reel-post::after { height: 50%; }
+
+/* Text stack, left aligned */
+.reel-post-header,
+.reel-post-caption,
+.reel-views-count,
+.reel-post-date { text-align: left !important; }
+.reel-post-header  { bottom: 92px !important; font-size: 15px !important; }
+.reel-post-caption { bottom: 56px !important; right: 80px !important; }
+.reel-views-count  { bottom: 32px !important; line-height: 1.2; font-size: 12px !important; }
+.reel-post-date    { bottom: 14px !important; line-height: 1.2; font-size: 11px !important; }
+
+/* Action rail: matching round icon buttons */
+.reel-actions {
+    right: 12px !important; bottom: 40px !important;
+    gap: 16px !important;
+}
+.reel-actions button,
+.reel-post .reel-comments-button,
+.reel-post .reel-share-button {
+    width: 48px !important; height: 48px !important;
+    min-width: 48px !important; min-height: 48px !important;
+    padding: 0 !important;
+    display: flex !important; align-items: center; justify-content: center;
+    border-radius: 50% !important;
+    background-color: rgba(18,23,34,0.6) !important;
+    border: 1px solid rgba(255,255,255,0.15) !important;
+    backdrop-filter: blur(8px);
+}
+.reel-post .reel-comments-button,
+.reel-post .reel-share-button {
+    font-size: 0 !important; color: transparent !important;
+    background-repeat: no-repeat !important;
+    background-position: center !important;
+    background-size: 22px 22px !important;
+}
+.reel-post .reel-comments-button { background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'><path d='M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z'/></svg>") !important; }
+.reel-post .reel-share-button    { background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'><path d='M22 2L11 13'/><path d='M22 2l-7 20-4-9-9-4 20-7z'/></svg>") !important; }
+.reel-actions button:hover,
+.reel-post .reel-comments-button:hover,
+.reel-post .reel-share-button:hover { background-color: rgba(31,122,92,0.75) !important; }
+
+/* Like button keeps its thumb and count, sized to match */
+.reel-like-button { gap: 3px; font-size: 12px !important; }
+.reel-like-button svg { width: 20px !important; height: 20px !important; }
+
+/* Floating + button sits in the corner, clear of the title */
+#candyReelFab { top: 64px !important; right: 16px !important; width: 44px; height: 44px; }
+/* END CANDY_REELS_FEED_V2 */
+
+/* CANDY_REEL_PICKER_V1 */
+/* Open to the left of the action rail, fully inside the card */
+.reel-actions .reel-reaction-picker,
+.reel-post .reel-reaction-picker {
+    position: absolute !important;
+    top: 0 !important; bottom: auto !important;
+    right: 62px !important; left: auto !important;
+    transform: none !important;
+    z-index: 30 !important;
+    display: flex; flex-wrap: nowrap; align-items: center; gap: 4px;
+    max-width: calc(100vw - 110px);
+    padding: 6px 8px !important;
+    background: rgba(18, 23, 34, 0.88) !important;
+    backdrop-filter: blur(12px);
+    border: 1px solid rgba(255,255,255,0.14) !important;
+    border-radius: 999px !important;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.55) !important;
+    animation: candyPickerIn .16s ease;
+}
+.reel-reaction-picker[hidden] { display: none !important; }
+@keyframes candyPickerIn {
+    from { opacity: 0; transform: translateX(10px) scale(0.95); }
+    to   { opacity: 1; transform: none; }
+}
+.reel-reaction-picker button {
+    width: 40px !important; height: 40px !important;
+    min-width: 40px !important; min-height: 40px !important;
+    padding: 0 !important;
+    display: flex !important; align-items: center; justify-content: center;
+    background: transparent !important;
+    border: none !important; border-radius: 50% !important;
+    font-size: 22px; line-height: 1;
+    cursor: pointer;
+    transition: transform .12s ease, background .12s ease;
+}
+.reel-reaction-picker button:hover,
+.reel-reaction-picker button:focus-visible {
+    background: rgba(93,224,160,0.16) !important;
+    transform: scale(1.3) translateY(-3px);
+}
+.reel-reaction-picker button svg { width: 24px; height: 24px; }
+/* END CANDY_REEL_PICKER_V1 */
+</style>
+
+    <meta name="csrf-token" content="{{ csrf_token() }}">
+    <script src="{{ url_for('static', filename='js/blackpill-csrf.js') }}"></script>
+</head>
+
+<body>
+
+<header>
+    <h1>🎬 Candy Reels</h1>
+    <a href="/chat">← Back to Chats</a>
+</header>
+
+<main>
+
+    <section class="reels-upload-section">
+        <h2>🖼️ Create a Reel</h2>
+
+        <form id="reels-upload-form">
+
+            <label for="reels-media-input">
+                Select an image or video
+            </label>
+
+            <input
+                id="reels-media-input"
+                type="file"
+                accept="image/jpeg,image/png,image/webp,video/mp4,video/webm"
+                required
+            >
+
+            <label for="reels-caption">
+                Caption
+            </label>
+
+            <textarea
+                id="reels-caption"
+                maxlength="1000"
+                placeholder="Write something about your post..."
+                rows="3"
+            ></textarea>
+
+            <button
+                id="reels-upload-button"
+                type="submit"
+            >
+                🎬 Publish Reel
+            </button>
+
+            <p
+                id="reels-upload-status"
+                role="status"
+                aria-live="polite"
+            ></p>
+
+        </form>
+    </section>
+
+
+    <section class="reels-feed-section">
+        <h2>🎬 Discover Reels</h2>
+
+        <p id="reels-feed-status" role="status">
+            Loading published Reels...
+        </p>
+
+        <div id="reels-feed-container"></div>
+    </section>
+
+    <section class="reels-card">
+        <div class="reels-icon">🎬</div>
+
+        <h2>Discover Reels</h2>
+
+        <p>
+            Watch and share short videos with the
+            Candy community.
+        </p>
+
+        <p>
+            Video uploads, scrolling feeds, likes,
+            and comments are coming next.
+        </p>
+    </section>
+</main>
+
+
+<script src="{{ url_for('static', filename='js/reels-upload.js') }}"></script>
+
+<!-- BLACKPILL_REELS_SOCKETIO_CLIENT_V1 -->
+<script src="https://cdn.socket.io/4.8.1/socket.io.min.js"></script>
+<script src="{{ url_for('static', filename='js/reels-feed.js') }}"></script>
+<!-- CANDY_REELS_FAB_V1 -->
+<script>
+(function () {
+    const panel = document.querySelector(".reels-upload-section");
+    if (!panel) return;
+    const fab = document.createElement("button");
+    fab.id = "candyReelFab"; fab.type = "button";
+    fab.setAttribute("aria-label", "Create a reel"); fab.textContent = "+";
+    document.body.appendChild(fab);
+    fab.addEventListener("click", () => {
+        const open = panel.classList.toggle("candy-open");
+        fab.textContent = open ? "\u00d7" : "+";
+    });
+    document.addEventListener("keydown", e => {
+        if (e.key === "Escape" && panel.classList.contains("candy-open")) fab.click();
+    });
+})();
+</script>
+<!-- END CANDY_REELS_FAB_V1 -->
+</body>
+</html>

@@ -70,6 +70,11 @@ def list_groups():
             "unread_count": unread_count,
             "id": group.id,
             "name": group.name,
+            "profile_picture": group.profile_picture,
+            "picture_url": (
+                f"/groups/{group.id}/picture"
+                if group.profile_picture else None
+            ),
             "created_by": group.created_by,
             "member_count": member_count,
             "role": membership.role,
@@ -212,6 +217,8 @@ def get_group_messages(group_id):
                 "id": message.id,
                 "sender_id": message.sender_id,
                 "sender_username": message.sender.username,
+                "sender_display_name": message.sender.display_name,
+                "sender_profile_picture": message.sender.profile_picture,
                 "content": message.content,
                 "message_type": message.message_type,
                 "is_forwarded": bool(message.is_forwarded),
@@ -361,6 +368,8 @@ def send_group_contact(group_id):
         "group_id": message.group_id,
         "sender_id": message.sender_id,
         "sender_username": current_user.username,
+        "sender_display_name": current_user.display_name,
+        "sender_profile_picture": current_user.profile_picture,
         "content": message.content,
         "message_type": message.message_type,
         "contact_name": contact["name"],
@@ -380,7 +389,13 @@ def send_group_contact(group_id):
         {
             "group_id": group_id,
             "message_id": message.id,
-            "sender_id": message.sender_id
+            "sender_id": message.sender_id,
+            "group_name": group.name,
+            "sender_username": current_user.username,
+        "sender_display_name": current_user.display_name,
+        "sender_profile_picture": current_user.profile_picture,
+            "content": message.content,
+            "message_type": message.message_type
         },
         to=f"group_notify_{group_id}"
     )
@@ -469,6 +484,8 @@ def send_group_message(group_id):
         "group_id": message.group_id,
         "sender_id": message.sender_id,
         "sender_username": current_user.username,
+        "sender_display_name": current_user.display_name,
+        "sender_profile_picture": current_user.profile_picture,
         "content": message.content,
         "message_type": message.message_type,
         "created_at": message.created_at.isoformat(),
@@ -495,7 +512,13 @@ def send_group_message(group_id):
         {
             "group_id": group_id,
             "message_id": message.id,
-            "sender_id": message.sender_id
+            "sender_id": message.sender_id,
+            "group_name": group.name,
+            "sender_username": current_user.username,
+        "sender_display_name": current_user.display_name,
+        "sender_profile_picture": current_user.profile_picture,
+            "content": message.content,
+            "message_type": message.message_type
         },
         to=f"group_notify_{group_id}"
     )
@@ -685,6 +708,8 @@ def upload_group_media(group_id):
         "group_id": group_id,
         "sender_id": current_user.id,
         "sender_username": current_user.username,
+        "sender_display_name": current_user.display_name,
+        "sender_profile_picture": current_user.profile_picture,
         "content": "",
         "message_type": media_type,
         "image_url": media_url if media_type == "image" else None,
@@ -710,7 +735,13 @@ def upload_group_media(group_id):
         {
             "group_id": group_id,
             "message_id": message.id,
-            "sender_id": message.sender_id
+            "sender_id": message.sender_id,
+            "group_name": group.name,
+            "sender_username": current_user.username,
+        "sender_display_name": current_user.display_name,
+        "sender_profile_picture": current_user.profile_picture,
+            "content": message.content,
+            "message_type": message.message_type
         },
         to=f"group_notify_{group_id}"
     )
@@ -995,6 +1026,19 @@ def socket_join_group_call(data):
         if user_id != current_user.id
     ]
 
+    # Include usernames for the existing call participants.
+    participant_users = User.query.filter(
+        User.id.in_(existing_participants)
+    ).all() if existing_participants else []
+
+    participant_details = [
+        {
+            "user_id": user.id,
+            "username": user.username
+        }
+        for user in participant_users
+    ]
+
     connections = call["connections"]
     existing_sid = connections.get(current_user.id)
 
@@ -1011,7 +1055,8 @@ def socket_join_group_call(data):
             "group_id": group_id,
             "call_id": call["call_id"],
             "call_type": call["call_type"],
-            "participants": existing_participants
+            "participants": existing_participants,
+            "participant_details": participant_details
         }
 
     call["participants"].add(current_user.id)
@@ -1036,7 +1081,8 @@ def socket_join_group_call(data):
         "group_id": group_id,
         "call_id": call["call_id"],
         "call_type": call["call_type"],
-        "participants": existing_participants
+        "participants": existing_participants,
+        "participant_details": participant_details
     }
 
 
@@ -1340,3 +1386,171 @@ def react_group_message(data):
         reaction_data,
         to=f"group_{message.group_id}"
     )
+
+
+# ============================================================
+# BLACK PILL — GROUP PROFILE PICTURES
+# ============================================================
+
+@groups_bp.route("/<int:group_id>/picture", methods=["POST"])
+@login_required
+def upload_group_picture(group_id):
+    import io
+    from pathlib import Path
+    from PIL import ImageOps
+
+    group = db.session.get(ChatGroup, group_id)
+
+    if group is None:
+        return jsonify({"error": "Group not found."}), 404
+
+    membership = GroupMember.query.filter_by(
+        group_id=group_id,
+        user_id=current_user.id
+    ).first()
+
+    if membership is None:
+        return jsonify({"error": "You are not a group member."}), 403
+
+    if membership.role != "admin":
+        return jsonify({
+            "error": "Only group administrators can change the group picture."
+        }), 403
+
+    upload = request.files.get("picture")
+
+    if upload is None or not upload.filename:
+        return jsonify({"error": "Please select a group picture."}), 400
+
+    max_file_size = 5 * 1024 * 1024
+    image_data = upload.stream.read(max_file_size + 1)
+
+    if not image_data:
+        return jsonify({"error": "The selected image is empty."}), 400
+
+    if len(image_data) > max_file_size:
+        return jsonify({
+            "error": "Group pictures must be 5 MB or smaller."
+        }), 400
+
+    try:
+        with Image.open(io.BytesIO(image_data)) as image:
+            image_format = image.format
+            image.verify()
+
+        if image_format not in {"JPEG", "PNG", "WEBP"}:
+            return jsonify({
+                "error": "Only JPG, PNG, and WebP images are supported."
+            }), 400
+
+        with Image.open(io.BytesIO(image_data)) as image:
+            image.load()
+            image = ImageOps.exif_transpose(image)
+
+            if image.width > 8000 or image.height > 8000:
+                return jsonify({
+                    "error": "Image dimensions are too large."
+                }), 400
+
+            image.thumbnail((512, 512))
+
+            if image.mode in ("RGBA", "LA"):
+                background = Image.new(
+                    "RGBA",
+                    image.size,
+                    (255, 255, 255, 255)
+                )
+                background.alpha_composite(image.convert("RGBA"))
+                image = background.convert("RGB")
+            else:
+                image = image.convert("RGB")
+
+            output = io.BytesIO()
+            image.save(
+                output,
+                format="JPEG",
+                quality=85,
+                optimize=True
+            )
+
+    except (
+        UnidentifiedImageError,
+        OSError,
+        ValueError,
+        Image.DecompressionBombError
+    ):
+        return jsonify({
+            "error": "The uploaded file is not a valid image."
+        }), 400
+
+    upload_directory = (
+        Path(__file__).resolve().parent
+        / "uploads"
+        / "group_pictures"
+    )
+
+    upload_directory.mkdir(parents=True, exist_ok=True)
+
+    filename = f"{uuid.uuid4().hex}.jpg"
+    file_path = upload_directory / filename
+
+    try:
+        file_path.write_bytes(output.getvalue())
+
+        group.profile_picture = filename
+        db.session.commit()
+
+    except Exception:
+        db.session.rollback()
+        file_path.unlink(missing_ok=True)
+        raise
+
+    return jsonify({
+        "message": "Group picture updated successfully.",
+        "profile_picture": filename,
+        "picture_url": f"/groups/{group_id}/picture"
+    }), 200
+
+
+@groups_bp.route("/<int:group_id>/picture", methods=["GET"])
+@login_required
+def serve_group_picture(group_id):
+    from pathlib import Path
+    from flask import abort
+    import re
+
+    group = db.session.get(ChatGroup, group_id)
+
+    if group is None:
+        abort(404)
+
+    membership = GroupMember.query.filter_by(
+        group_id=group_id,
+        user_id=current_user.id
+    ).first()
+
+    if membership is None:
+        abort(403)
+
+    filename = group.profile_picture
+
+    if not filename or not re.fullmatch(
+        r"[a-f0-9]{32}\.jpg", filename
+    ):
+        abort(404)
+
+    upload_directory = (
+        Path(__file__).resolve().parent
+        / "uploads"
+        / "group_pictures"
+    )
+
+    response = send_from_directory(
+        upload_directory,
+        filename,
+        mimetype="image/jpeg"
+    )
+
+    response.headers["Cache-Control"] = "private, no-cache"
+
+    return response

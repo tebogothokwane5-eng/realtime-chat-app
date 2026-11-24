@@ -18,3 +18,36 @@ app/uploads/
 # Local development backups
 *.before_*
 *.before-*
+
+# Black Pill user-uploaded Reels media
+/app/uploads/reels/
+
+# CANDY local secrets and environment files
+.env.*
+!.env.example
+
+# Local backups and recovery material
+*.backup*
+*.bak
+*.retired
+*.before-*
+*.before_*
+/backups/
+/source_backups/
+/database_backups/
+/migration_previews/
+/recovery_scripts/
+
+# Local environments and installers
+venv*/
+*.deb
+
+# Private local files
+/pass
+*_cookies.txt
+cookies.txt
+
+# Local reports and accidental terminal-output files
+*_phase_*_report.txt
+/taged changes for whitespace errors
+/tatus --short

@@ -1,0 +1,1 @@
+"""Black Pill application services."""

@@ -1,8 +1,12 @@
 document.addEventListener("DOMContentLoaded", () => {
     const chatsButton = document.getElementById("chats-tab-button");
     const statusButton = document.getElementById("status-tab-button");
+    const callsButton = document.getElementById("calls-tab-button");
+    const profileButton = document.getElementById("profile-tab-button");
 
     const statusPanel = document.getElementById("status-panel");
+    const callsPanel = document.getElementById("calls-panel");
+    const profilePanel = document.getElementById("profile-panel");
 
     const groupSection = document.querySelector(".group-chat-section");
     const privateSection = document.querySelector(".private-chat-section");
@@ -11,7 +15,11 @@ document.addEventListener("DOMContentLoaded", () => {
     if (
         !chatsButton ||
         !statusButton ||
+        !callsButton ||
+        !profileButton ||
         !statusPanel ||
+        !callsPanel ||
+        !profilePanel ||
         !groupSection ||
         !privateSection ||
         !usersList
@@ -21,26 +29,30 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     function switchTab(tab) {
+        const showingChats = tab === "chats";
         const showingStatus = tab === "status";
+        const showingCalls = tab === "calls";
+        const showingProfile = tab === "profile";
 
         statusPanel.hidden = !showingStatus;
+        callsPanel.hidden = !showingCalls;
+        profilePanel.hidden = !showingProfile;
 
-        groupSection.hidden = showingStatus;
-        privateSection.hidden = showingStatus;
-        usersList.hidden = showingStatus;
+        groupSection.hidden = !showingChats;
+        privateSection.hidden = !showingChats;
+        usersList.hidden = !showingChats;
 
-        chatsButton.classList.toggle("active", !showingStatus);
-        statusButton.classList.toggle("active", showingStatus);
+        const buttons = [
+            [chatsButton, showingChats],
+            [statusButton, showingStatus],
+            [callsButton, showingCalls],
+            [profileButton, showingProfile]
+        ];
 
-        chatsButton.setAttribute(
-            "aria-selected",
-            String(!showingStatus)
-        );
-
-        statusButton.setAttribute(
-            "aria-selected",
-            String(showingStatus)
-        );
+        buttons.forEach(([button, active]) => {
+            button.classList.toggle("active", active);
+            button.setAttribute("aria-selected", String(active));
+        });
     }
 
     chatsButton.addEventListener("click", () => {
@@ -51,11 +63,23 @@ document.addEventListener("DOMContentLoaded", () => {
         switchTab("status");
     });
 
+    callsButton.addEventListener("click", () => {
+        switchTab("calls");
+    });
+
+    profileButton.addEventListener("click", () => {
+        switchTab("profile");
+    });
+
     switchTab("chats");
 
-    console.log("Black Pill Status navigation initialized.");
+    console.log("Black Pill four-tab navigation initialized.");
 });
 
+
+// ---------------------------------------------------------
+// BLACK PILL STATUS FEATURES
+// ---------------------------------------------------------
 
 // BLACK PILL STATUS FORM CONTROLS
 

@@ -99,7 +99,7 @@
     function openDialog(
         mode,
         text,
-        heading = "Black Pill",
+        heading = "Candy",
         defaultValue = ""
     ) {
         return new Promise((resolve) => {
@@ -126,7 +126,7 @@
     window.blackpillPrompt = (
         text,
         defaultValue = "",
-        heading = "Black Pill"
+        heading = "Candy"
     ) => {
         return openDialog(
             "prompt",

@@ -1,0 +1,207 @@
+/* ==========================================
+   BLACK PILL — USER PROFILE SETTINGS
+   ========================================== */
+
+.blackpill-profile-panel {
+    padding: 20px 16px;
+    overflow-y: auto;
+    color: #f3f4f6;
+}
+
+.blackpill-profile-panel[hidden] {
+    display: none !important;
+}
+
+.profile-panel-header {
+    margin-bottom: 24px;
+}
+
+.profile-panel-header h3 {
+    margin: 0 0 8px;
+    font-size: 20px;
+    font-weight: 700;
+}
+
+.profile-panel-header p {
+    margin: 0;
+    color: #9ca3af;
+    font-size: 13px;
+}
+
+#profile-settings-form {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+}
+
+.profile-form-field {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.profile-form-field label {
+    color: #e5e7eb;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.profile-form-field input,
+.profile-form-field textarea {
+    box-sizing: border-box;
+    width: 100%;
+    padding: 12px 14px;
+    border: 1px solid #374151;
+    border-radius: 10px;
+    background: #111827;
+    color: #ffffff;
+    font: inherit;
+    font-size: 14px;
+    outline: none;
+    transition: border-color 0.2s ease;
+}
+
+.profile-form-field input:focus,
+.profile-form-field textarea:focus {
+    border-color: #22c55e;
+}
+
+.profile-form-field textarea {
+    min-height: 110px;
+    resize: vertical;
+}
+
+#profile-save-button {
+    width: 100%;
+    padding: 13px 16px;
+    border: none;
+    border-radius: 10px;
+    background: #16a34a;
+    color: white;
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background 0.2s ease;
+}
+
+#profile-save-button:hover {
+    background: #15803d;
+}
+
+#profile-save-button:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+#profile-status-message {
+    min-height: 18px;
+    margin: 0;
+    color: #86efac;
+    font-size: 13px;
+    text-align: center;
+}
+
+@media (max-width: 600px) {
+    .blackpill-profile-panel {
+        padding: 16px 12px;
+    }
+
+    .profile-panel-header h3 {
+        font-size: 18px;
+    }
+}
+
+
+/* ============================================================
+   BLACK PILL — PROFILE PICTURE
+   ============================================================ */
+
+.profile-picture-section {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+    padding: 22px 16px;
+    margin-bottom: 20px;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 16px;
+    text-align: center;
+}
+
+.profile-picture-preview {
+    width: 120px;
+    height: 120px;
+    border-radius: 50%;
+    border: 3px solid #16a34a;
+    background: #172a22;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    flex-shrink: 0;
+}
+
+#profile-picture-preview {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    border-radius: 50%;
+}
+
+#profile-picture-preview[hidden] {
+    display: none !important;
+}
+
+#profile-picture-placeholder {
+    font-size: 52px;
+    line-height: 1;
+}
+
+#profile-picture-placeholder[hidden] {
+    display: none !important;
+}
+
+.profile-picture-section label {
+    font-weight: 600;
+    color: #e5e7eb;
+}
+
+#profile-picture-input {
+    width: 100%;
+    max-width: 280px;
+    color: #d1d5db;
+    font-size: 13px;
+}
+
+#profile-picture-upload-button {
+    padding: 11px 22px;
+    border: none;
+    border-radius: 10px;
+    background: #16a34a;
+    color: #ffffff;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.2s ease;
+}
+
+#profile-picture-upload-button:hover {
+    background: #15803d;
+}
+
+#profile-picture-upload-button:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+#profile-picture-status {
+    margin: 0;
+    font-size: 13px;
+    color: #86efac;
+}
+
+.profile-picture-section small {
+    color: #9ca3af;
+    font-size: 12px;
+}
