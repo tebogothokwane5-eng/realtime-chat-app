@@ -1935,6 +1935,19 @@ class MarketplacePaymentTransaction(db.Model):
             "provider_reference",
             name="uq_marketplace_payment_provider_reference"
         ),
+        db.Index(
+            "uq_marketplace_payment_pending_order_provider",
+            "order_id",
+            "provider",
+            unique=True,
+            postgresql_where=db.text("status = 'pending'")
+        ),
+        db.Index(
+            "uq_marketplace_payment_successful_order",
+            "order_id",
+            unique=True,
+            postgresql_where=db.text("status = 'successful'")
+        ),
     )
 
     order = db.relationship(
